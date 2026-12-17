@@ -52,14 +52,29 @@ function sanitizePublicItem(
     ...rest
   } = item;
 
-  const isFoundReport = rest.kind === 'found_report';
+  const rawGeotag = rest.geotag as
+    | { latitude?: unknown; longitude?: unknown }
+    | undefined;
+  const hasValidGeotag =
+    Boolean(rawGeotag) &&
+    typeof rawGeotag?.latitude === 'number' &&
+    Number.isFinite(rawGeotag.latitude) &&
+    typeof rawGeotag?.longitude === 'number' &&
+    Number.isFinite(rawGeotag.longitude);
+
+  const normalizedRest: Record<string, unknown> = {
+    ...rest,
+    geotag: hasValidGeotag ? rest.geotag : undefined
+  };
+
+  const isFoundReport = normalizedRest.kind === 'found_report';
   const safeBase: Record<string, unknown> = isFoundReport
     ? {
-        ...rest,
+        ...normalizedRest,
         contactInfo: undefined,
         contactHidden: true
       }
-    : rest;
+    : normalizedRest;
 
   if (claimStats) {
     return {

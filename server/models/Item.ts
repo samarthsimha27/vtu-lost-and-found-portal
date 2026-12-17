@@ -51,6 +51,16 @@ export interface IItem extends Document {
   createdAt: number;
 }
 
+const GeotagSchema = new Schema(
+  {
+    latitude: { type: Number, required: true },
+    longitude: { type: Number, required: true },
+    accuracy: { type: Number },
+    capturedAt: { type: String }
+  },
+  { _id: false }
+);
+
 const ItemSchema = new Schema<IItem>(
   {
     id: { type: String, required: true, unique: true, index: true },
@@ -65,12 +75,7 @@ const ItemSchema = new Schema<IItem>(
       index: true
     },
     imageUrl: { type: String },
-    geotag: {
-      latitude: { type: Number },
-      longitude: { type: Number },
-      accuracy: { type: Number, default: null },
-      capturedAt: { type: String }
-    },
+    geotag: { type: GeotagSchema, default: undefined },
     location: { type: String, required: true, index: true },
     locationCoordinates: {
       latitude: { type: Number, required: true },

@@ -14,7 +14,27 @@ type GpsState =
   | { status: 'ready'; latitude: number; longitude: number; accuracy: number | null }
   | { status: 'unavailable'; reason: string };
 
-export function formatCoordinates(lat: number, lng: number): string {
+export function hasValidGeotag(
+  geotag?: { latitude?: unknown; longitude?: unknown } | null
+): geotag is { latitude: number; longitude: number; accuracy?: number | null; capturedAt?: string } {
+  return (
+    Boolean(geotag) &&
+    typeof geotag?.latitude === 'number' &&
+    Number.isFinite(geotag.latitude) &&
+    typeof geotag?.longitude === 'number' &&
+    Number.isFinite(geotag.longitude)
+  );
+}
+
+export function formatCoordinates(lat?: number | null, lng?: number | null): string {
+  if (
+    typeof lat !== 'number' ||
+    typeof lng !== 'number' ||
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng)
+  ) {
+    return '';
+  }
   const latDir = lat >= 0 ? 'N' : 'S';
   const lngDir = lng >= 0 ? 'E' : 'W';
   return `${Math.abs(lat).toFixed(5)}° ${latDir}, ${Math.abs(lng).toFixed(5)}° ${lngDir}`;

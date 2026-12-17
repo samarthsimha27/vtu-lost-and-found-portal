@@ -286,8 +286,18 @@ export const CampusMapSlot: React.FC<CampusMapSlotProps> = ({
 
       const latJitter = (Math.random() - 0.5) * 0.00012;
       const lngJitter = (Math.random() - 0.5) * 0.00012;
-      const targetLat = item.hasExactGeotag ? item.coordinates.latitude : item.coordinates.latitude + latJitter;
-      const targetLng = item.hasExactGeotag ? item.coordinates.longitude : item.coordinates.longitude + lngJitter;
+      const rawLat = item.coordinates?.latitude;
+      const rawLng = item.coordinates?.longitude;
+      if (
+        typeof rawLat !== 'number' ||
+        typeof rawLng !== 'number' ||
+        !Number.isFinite(rawLat) ||
+        !Number.isFinite(rawLng)
+      ) {
+        return;
+      }
+      const targetLat = item.hasExactGeotag ? rawLat : rawLat + latJitter;
+      const targetLng = item.hasExactGeotag ? rawLng : rawLng + lngJitter;
 
       const itemIcon = L.divIcon({
         className: 'custom-item-marker',

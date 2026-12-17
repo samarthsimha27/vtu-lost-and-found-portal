@@ -28,7 +28,7 @@ import {
   LostItemRecord
 } from '../types';
 import { ItemIllustration } from './ItemIllustration';
-import { formatCoordinates } from './GeotaggedCamera';
+import { formatCoordinates, hasValidGeotag } from './GeotaggedCamera';
 import {
   confirmItemReturn,
   fetchItemClaims,
@@ -400,7 +400,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                   {formatDisplayDate(item.dateLost)}
                 </dd>
               </div>
-              {item.geotag && (
+              {hasValidGeotag(item.geotag) && (
                 <div className="py-2.5 flex justify-between gap-4">
                   <dt className="text-[#625D55] flex items-center gap-1">
                     <MapPin className="w-3.5 h-3.5 text-[#146B32] shrink-0" />

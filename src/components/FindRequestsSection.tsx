@@ -10,7 +10,7 @@ import {
   getCoordinatesForLocation,
   inferIllustrationType
 } from '../data/campusData';
-import { formatCoordinates, GeotaggedCamera } from './GeotaggedCamera';
+import { formatCoordinates, GeotaggedCamera, hasValidGeotag } from './GeotaggedCamera';
 import { ItemIllustration } from './ItemIllustration';
 import { formatDisplayDate } from './ItemDetailModal';
 import { PRIMARY_ACTION_BUTTON_CLASS } from './Navbar';
@@ -369,7 +369,7 @@ export const FindRequestsSection: React.FC<FindRequestsSectionProps> = ({
                     <div className="mt-4 pt-3 border-t border-[#E5DFD6] flex items-center justify-between gap-3 text-xs text-[#625D55]">
                       <div className="flex items-center gap-2 truncate">
                         <span className="truncate">Requested by {req.contactName}</span>
-                        {req.geotag && (
+                        {hasValidGeotag(req.geotag) && (
                           <>
                             <span aria-hidden="true">·</span>
                             <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[#146B32] shrink-0">

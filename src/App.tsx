@@ -43,7 +43,7 @@ import { formatDisplayDate, ItemDetailModal } from './components/ItemDetailModal
 import { PostFoundItemForm } from './components/PostFoundItemForm';
 import { FindRequestsSection } from './components/FindRequestsSection';
 import { CampusMapSlot } from './components/CampusMapSlot';
-import { formatCoordinates } from './components/GeotaggedCamera';
+import { formatCoordinates, hasValidGeotag } from './components/GeotaggedCamera';
 import { ClaimItemModal } from './components/ClaimItemModal';
 import { ClaimStatusModal } from './components/ClaimStatusModal';
 import { ReturnedItemsSection } from './components/ReturnedItemsSection';
@@ -287,24 +287,27 @@ export default function App() {
 
   // Normalized marker architecture prepared for Leaflet integration
   const mapMarkers: MapMarkerPayload[] = useMemo(() => {
-    return [...lostItems, ...findRequests].map((record) => ({
-      id: record.id,
-      kind: record.kind,
-      title: record.name,
-      status: record.status || 'Active',
-      locationName: record.location,
-      coordinates: record.geotag
-        ? {
-            latitude: record.geotag.latitude,
-            longitude: record.geotag.longitude,
-            accuracy: record.geotag.accuracy
-          }
-        : record.locationCoordinates,
-      hasExactGeotag: Boolean(record.geotag),
-      imageUrl: record.imageUrl,
-      capturedAt: record.geotag?.capturedAt,
-      dateLost: record.dateLost
-    }));
+    return [...lostItems, ...findRequests].map((record) => {
+      const validGeotag = hasValidGeotag(record.geotag);
+      return {
+        id: record.id,
+        kind: record.kind,
+        title: record.name,
+        status: record.status || 'Active',
+        locationName: record.location,
+        coordinates: validGeotag && record.geotag
+          ? {
+              latitude: record.geotag.latitude,
+              longitude: record.geotag.longitude,
+              accuracy: record.geotag.accuracy
+            }
+          : record.locationCoordinates || { latitude: 15.7778, longitude: 74.4645 },
+        hasExactGeotag: validGeotag,
+        imageUrl: record.imageUrl,
+        capturedAt: validGeotag ? record.geotag?.capturedAt : undefined,
+        dateLost: record.dateLost
+      };
+    });
   }, [lostItems, findRequests]);
 
   const campusLocationList = useMemo(
@@ -632,7 +635,7 @@ export default function App() {
                                 {item.description}
                               </p>
 
-                              {item.geotag && (
+                              {hasValidGeotag(item.geotag) && (
                                 <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-mono tabular-nums text-[#146B32]">
                                   <MapPin className="w-3.5 h-3.5 shrink-0" />
                                   <span>
