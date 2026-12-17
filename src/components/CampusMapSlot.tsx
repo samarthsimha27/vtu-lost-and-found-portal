@@ -33,8 +33,7 @@ const BUILDING_DESCRIPTIONS: Partial<Record<CampusLocation, string>> = {
   Ground: 'University Athletic Field & Sports Pavilion',
   'Boys’ Mess': 'Boys’ Hostels 1 & 2 Central Dining Hall',
   'Girls’ Mess': 'Girls’ Hostel Wing & Dining Block',
-  'Kateel Canteen': 'Student Food Court & Refreshments Hub',
-  'Xerox Shop': 'Student Utility, Printing & Stationery Center'
+  'Kateel Canteen': 'Student Food Court & Refreshments Hub'
 };
 
 export const CampusMapSlot: React.FC<CampusMapSlotProps> = ({

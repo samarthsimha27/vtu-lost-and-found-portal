@@ -7,7 +7,6 @@ export const CAMPUS_LOCATIONS = [
   'Administrative Department',
   'Regional Office / CUE Department',
   'Mechanical and MEA Department',
-  'Xerox Shop',
   'Kateel Canteen',
   'Vidya Bhavan'
 ] as const;
@@ -52,6 +51,8 @@ export type RecordKind = 'lost_report' | 'find_request' | 'found_report';
 
 export type ItemStatus = 'Active' | 'Claimed' | 'Returned' | 'Archived';
 
+export type ClaimStatus = 'Pending' | 'Under Review' | 'Approved' | 'Rejected';
+
 export interface LostItemRecord {
   id: string;
   kind: RecordKind;
@@ -69,9 +70,114 @@ export interface LostItemRecord {
   locationCoordinates: GeoCoordinates;
   dateLost: string; // YYYY-MM-DD
   contactName: string;
-  contactInfo: string;
+  /** Publicly omitted on found_report listings until a claim is approved */
+  contactInfo?: string;
+  contactHidden?: boolean;
+  /** Optional private clue provided at posting time; never exposed on public endpoints */
+  privateFinderNotes?: string;
+  /** Write-only passcode provided when posting a found item */
+  posterPasscode?: string;
   createdAt: number;
   illustrationType: IllustrationType;
+  /** Non-sensitive aggregate claim counters */
+  claimCount?: number;
+  hasApprovedClaim?: boolean;
+}
+
+export interface CreateItemResponse extends LostItemRecord {
+  posterPasscode?: string;
+  posterToken?: string;
+}
+
+export interface ClaimSubmissionPayload {
+  itemId: string;
+  claimantName: string;
+  claimantReference: string;
+  claimantContact?: string;
+  ownershipExplanation: string;
+  privateDetails: string;
+}
+
+export interface ClaimReceipt {
+  id: string;
+  claimCode: string;
+  itemId: string;
+  itemName: string;
+  status: ClaimStatus;
+  submittedAt: number;
+}
+
+export interface ClaimLookupResult {
+  id: string;
+  claimCode: string;
+  itemId: string;
+  itemName: string;
+  itemLocation?: CampusLocation;
+  itemStatus?: ItemStatus;
+  claimantName: string;
+  claimantReference: string;
+  status: ClaimStatus;
+  reviewNotes?: string;
+  submittedAt: number;
+  reviewedAt?: number;
+  approvedAt?: number;
+  handoverConfirmedAt?: number;
+  handoverVerifiedBy?: string;
+  /** Revealed ONLY to the approved claimant */
+  finderContact?: {
+    contactName: string;
+    contactInfo: string;
+    location: CampusLocation;
+  };
+}
+
+export interface ItemClaimRecord {
+  id: string;
+  claimCode: string;
+  itemId: string;
+  itemName: string;
+  claimantName: string;
+  claimantReference: string;
+  claimantContact?: string;
+  ownershipExplanation: string;
+  privateDetails: string;
+  status: ClaimStatus;
+  reviewNotes?: string;
+  reviewedBy?: string;
+  submittedAt: number;
+  reviewedAt?: number;
+  approvedAt?: number;
+  handoverConfirmedAt?: number;
+  handoverVerifiedBy?: string;
+  handoverNotes?: string;
+}
+
+export interface PosterClaimsResponse {
+  claims: ItemClaimRecord[];
+  privateFinderNotes?: string;
+  contactInfo?: string;
+}
+
+export interface ReturnHistoryRecord {
+  id: string;
+  itemId: string;
+  claimId?: string;
+  itemName: string;
+  originalReportDetails: {
+    kind: RecordKind;
+    description: string;
+    location: CampusLocation;
+    dateReported: string;
+    finderName: string;
+    imageUrl?: string;
+    illustrationType: IllustrationType;
+  };
+  claimantName?: string;
+  claimantReference: string;
+  approvalDate: number;
+  returnConfirmationDate: number;
+  verifiedBy: string;
+  handoverNotes?: string;
 }
 
 /**

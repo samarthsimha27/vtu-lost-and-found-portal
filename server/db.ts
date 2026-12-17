@@ -12,9 +12,11 @@ export async function connectDB(): Promise<boolean> {
   if (isConnected) return true;
 
   try {
-    console.log(`[MongoDB] Connecting to ${MONGODB_URI}...`);
+    const maskedUri = MONGODB_URI.replace(/\/\/([^:]+):([^@]+)@/, '//$1:***@');
+    console.log(`[MongoDB] Connecting to ${maskedUri}...`);
     await mongoose.connect(MONGODB_URI, {
-      serverSelectionTimeoutMS: 3000
+      serverSelectionTimeoutMS: 5000,
+      family: 4
     });
     isConnected = true;
     console.log('[MongoDB] Connected successfully to database');

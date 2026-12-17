@@ -11,7 +11,6 @@ export type CampusLocation =
   | 'Administrative Department'
   | 'Regional Office / CUE Department'
   | 'Mechanical and MEA Department'
-  | 'Xerox Shop'
   | 'Kateel Canteen'
   | 'Vidya Bhavan';
 
@@ -46,6 +45,8 @@ export interface IItem extends Document {
   dateLost: string;
   contactName: string;
   contactInfo: string;
+  privateFinderNotes?: string;
+  posterPasscodeHash?: string;
   illustrationType: IllustrationType;
   createdAt: number;
 }
@@ -79,6 +80,8 @@ const ItemSchema = new Schema<IItem>(
     dateLost: { type: String, required: true },
     contactName: { type: String, required: true, trim: true },
     contactInfo: { type: String, required: true, trim: true },
+    privateFinderNotes: { type: String, trim: true },
+    posterPasscodeHash: { type: String },
     illustrationType: {
       type: String,
       required: true,

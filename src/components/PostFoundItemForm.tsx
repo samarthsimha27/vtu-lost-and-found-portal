@@ -29,6 +29,8 @@ export const PostFoundItemForm: React.FC<PostFoundItemFormProps> = ({
   const [dateFound, setDateFound] = useState(todayISO);
   const [contactName, setContactName] = useState('');
   const [contactInfo, setContactInfo] = useState('');
+  const [privateFinderNotes, setPrivateFinderNotes] = useState('');
+  const [posterPasscode, setPosterPasscode] = useState('');
   const [media, setMedia] = useState<GeotaggedImage | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -64,6 +66,8 @@ export const PostFoundItemForm: React.FC<PostFoundItemFormProps> = ({
       dateLost: dateFound,
       contactName: contactName.trim(),
       contactInfo: contactInfo.trim(),
+      privateFinderNotes: privateFinderNotes.trim() || undefined,
+      posterPasscode: posterPasscode.trim() || undefined,
       createdAt: Date.now(),
       illustrationType: inferIllustrationType(name, description)
     };
@@ -153,16 +157,37 @@ export const PostFoundItemForm: React.FC<PostFoundItemFormProps> = ({
             htmlFor="found-item-description"
             className="block text-xs sm:text-sm font-medium text-[#191816] mb-1.5"
           >
-            Item Description &amp; Handover Location <span className="text-[#B8520D]">*</span>
+            Public Item Description &amp; Handover Location <span className="text-[#B8520D]">*</span>
           </label>
           <textarea
             id="found-item-description"
-            rows={4}
+            rows={3}
             required
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Describe item appearance, distinguishing marks, and where it is currently stored (e.g. handed over to Dept Security, with Canteen Manager, or with you)..."
+            placeholder="Describe general appearance and where it is stored (keep unique hidden identifiers private for verification)..."
             className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F5] border border-[#E5DFD6] rounded-lg text-[#191816] focus:outline-none focus:border-[#146B32]"
+          />
+        </div>
+
+        {/* Private Verification Clue (Hidden from Public) */}
+        <div className="p-4 rounded-lg bg-[#FDF3EB]/70 border border-[#DF6A18]/25">
+          <label
+            htmlFor="found-private-notes"
+            className="block text-xs sm:text-sm font-medium text-[#191816] mb-1"
+          >
+            Private Verification Clue (Optional · Hidden from Public)
+          </label>
+          <p className="text-xs text-[#625D55] mb-2">
+            Not shown publicly. Only visible to you when reviewing ownership claims so you can verify the true owner (e.g., wallpaper, serial number, contents inside, or sticker).
+          </p>
+          <textarea
+            id="found-private-notes"
+            rows={2}
+            value={privateFinderNotes}
+            onChange={(e) => setPrivateFinderNotes(e.target.value)}
+            placeholder="e.g. Has a blue Batman sticker inside back cover, serial ending in 842..."
+            className="w-full px-3.5 py-2 text-sm bg-white border border-[#E5DFD6] rounded-lg text-[#191816] focus:outline-none focus:border-[#DF6A18]"
           />
         </div>
 
@@ -198,7 +223,8 @@ export const PostFoundItemForm: React.FC<PostFoundItemFormProps> = ({
               htmlFor="found-contact-info"
               className="block text-xs sm:text-sm font-medium text-[#191816] mb-1.5"
             >
-              Contact Information <span className="text-[#B8520D]">*</span>
+              Your Contact Details (Shared Only After You Approve a Claim){' '}
+              <span className="text-[#B8520D]">*</span>
             </label>
             <input
               id="found-contact-info"
@@ -210,6 +236,28 @@ export const PostFoundItemForm: React.FC<PostFoundItemFormProps> = ({
               className="w-full px-3.5 py-2.5 text-sm bg-[#FAF8F5] border border-[#E5DFD6] rounded-lg text-[#191816] focus:outline-none focus:border-[#146B32]"
             />
           </div>
+        </div>
+
+        {/* Report Management Passcode */}
+        <div className="p-4 rounded-lg bg-[#EDF6F0]/70 border border-[#146B32]/25">
+          <label
+            htmlFor="found-poster-passcode"
+            className="block text-xs sm:text-sm font-medium text-[#191816] mb-1"
+          >
+            Report Management Passcode / PIN (Optional)
+          </label>
+          <p className="text-xs text-[#625D55] mb-2">
+            Used if you open this report from another device to review and approve claims. Leave blank to auto-generate a passcode for you.
+          </p>
+          <input
+            id="found-poster-passcode"
+            type="text"
+            minLength={4}
+            value={posterPasscode}
+            onChange={(e) => setPosterPasscode(e.target.value)}
+            placeholder="e.g. 4829 or any 4+ character PIN (leave blank to auto-generate)"
+            className="w-full px-3.5 py-2 text-sm font-mono bg-white border border-[#E5DFD6] rounded-lg text-[#191816] focus:outline-none focus:border-[#146B32]"
+          />
         </div>
 
         {/* Actions */}

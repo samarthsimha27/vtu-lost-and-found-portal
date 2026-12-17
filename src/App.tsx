@@ -5,13 +5,27 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Search, X, ArrowUpRight, CheckCircle2, MapPin, Loader2, AlertCircle, RefreshCw } from 'lucide-react';
+import {
+  Search,
+  X,
+  ArrowUpRight,
+  CheckCircle2,
+  MapPin,
+  Loader2,
+  AlertCircle,
+  RefreshCw,
+  ShieldCheck,
+  Award,
+  Copy,
+  Check
+} from 'lucide-react';
 import {
   CAMPUS_LOCATIONS,
   CampusLocation,
   ItemStatus,
   LostItemRecord,
-  MapMarkerPayload
+  MapMarkerPayload,
+  ReturnHistoryRecord
 } from './types';
 import {
   CAMPUS_LOCATION_DIRECTORY,
@@ -30,12 +44,16 @@ import { PostFoundItemForm } from './components/PostFoundItemForm';
 import { FindRequestsSection } from './components/FindRequestsSection';
 import { CampusMapSlot } from './components/CampusMapSlot';
 import { formatCoordinates } from './components/GeotaggedCamera';
+import { ClaimItemModal } from './components/ClaimItemModal';
+import { ClaimStatusModal } from './components/ClaimStatusModal';
+import { ReturnedItemsSection } from './components/ReturnedItemsSection';
 import {
   createItem,
   deleteItem,
   fetchItems,
   updateItemStatus
 } from './api/itemsApi';
+import { fetchReturnHistory } from './api/claimsApi';
 
 const STATUS_OPTIONS: Array<'All Statuses' | ItemStatus> = [
   'All Statuses',
@@ -54,8 +72,26 @@ export default function App() {
 
   const [lostItems, setLostItems] = useState<LostItemRecord[]>(INITIAL_LOST_ITEMS);
   const [findRequests, setFindRequests] = useState<LostItemRecord[]>(INITIAL_FIND_REQUESTS);
+  const [returnHistory, setReturnHistory] = useState<ReturnHistoryRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [backendNotice, setBackendNotice] = useState<string | null>(null);
+
+  // Claim & Per-Item Poster Management State
+  const [claimingItem, setClaimingItem] = useState<LostItemRecord | null>(null);
+  const [isClaimLookupOpen, setIsClaimLookupOpen] = useState(false);
+  const [posterTokens, setPosterTokens] = useState<Record<string, string>>(() => {
+    try {
+      const raw = window.localStorage.getItem('vtu_poster_tokens');
+      return raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [justPostedPasscode, setJustPostedPasscode] = useState<{
+    itemName: string;
+    passcode: string;
+  } | null>(null);
+  const [copiedPasscode, setCopiedPasscode] = useState(false);
 
   // Search & Filter State for Feature 2: Find a Lost Item
   const [searchQuery, setSearchQuery] = useState('');
@@ -69,17 +105,25 @@ export default function App() {
   const [selectedItem, setSelectedItem] = useState<LostItemRecord | null>(null);
   const [justPostedNotice, setJustPostedNotice] = useState(false);
 
-  // Load items from MongoDB via Express API
+  // Load items and return history from MongoDB via Express API
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const records = await fetchItems();
+      const [records, returns] = await Promise.all([
+        fetchItems(),
+        fetchReturnHistory().catch(() => [] as ReturnHistoryRecord[])
+      ]);
       const itemsList = records.filter(
         (r) => r.kind === 'lost_report' || r.kind === 'found_report'
       );
       const reqs = records.filter((r) => r.kind === 'find_request');
       setLostItems(itemsList);
       setFindRequests(reqs);
+      setReturnHistory(returns);
+      setSelectedItem((prev) => {
+        if (!prev) return null;
+        return records.find((r) => r.id === prev.id) || prev;
+      });
       setBackendNotice(null);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
@@ -94,6 +138,31 @@ export default function App() {
     loadData();
   }, [loadData]);
 
+  const savePosterToken = useCallback((itemId: string, token: string) => {
+    setPosterTokens((prev) => {
+      const next = { ...prev, [itemId]: token };
+      try {
+        window.localStorage.setItem('vtu_poster_tokens', JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
+  const clearPosterToken = useCallback((itemId: string) => {
+    setPosterTokens((prev) => {
+      const next = { ...prev };
+      delete next[itemId];
+      try {
+        window.localStorage.setItem('vtu_poster_tokens', JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
   const handleOpenMainApp = () => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     setCurrentPage('app');
@@ -107,6 +176,7 @@ export default function App() {
   const handleSelectTab = (tab: ActiveFeatureTab) => {
     setActiveTab(tab);
     setJustPostedNotice(false);
+    setJustPostedPasscode(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -115,9 +185,21 @@ export default function App() {
     try {
       const saved = await createItem(newItem);
       setLostItems((prev) => [saved, ...prev]);
+      if (saved.posterToken) {
+        savePosterToken(saved.id, saved.posterToken);
+      }
+      if (saved.posterPasscode) {
+        setJustPostedPasscode({
+          itemName: saved.name,
+          passcode: saved.posterPasscode
+        });
+      } else {
+        setJustPostedPasscode(null);
+      }
     } catch (err: unknown) {
       console.error('Failed to save found item to database:', err);
       setLostItems((prev) => [newItem, ...prev]);
+      setJustPostedPasscode(null);
     }
     setSearchQuery('');
     setSelectedLocation('All Locations');
@@ -140,9 +222,9 @@ export default function App() {
   };
 
   // PATCH /api/items/:id/status
-  const handleUpdateStatus = async (id: string, newStatus: ItemStatus) => {
+  const handleUpdateStatus = async (id: string, newStatus: ItemStatus, token?: string) => {
     try {
-      const updated = await updateItemStatus(id, newStatus);
+      const updated = await updateItemStatus(id, newStatus, token || posterTokens[id]);
       setLostItems((prev) => prev.map((item) => (item.id === id ? updated : item)));
       setFindRequests((prev) => prev.map((item) => (item.id === id ? updated : item)));
       if (selectedItem && selectedItem.id === id) {
@@ -150,35 +232,21 @@ export default function App() {
       }
     } catch (err: unknown) {
       console.error('Failed to update status in MongoDB:', err);
-      // Optimistic fallback
-      setLostItems((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item))
-      );
-      setFindRequests((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item))
-      );
-      if (selectedItem && selectedItem.id === id) {
-        setSelectedItem({ ...selectedItem, status: newStatus });
-      }
     }
   };
 
   // DELETE /api/items/:id
-  const handleDeleteItem = async (id: string) => {
+  const handleDeleteItem = async (id: string, token?: string) => {
     try {
-      await deleteItem(id);
+      await deleteItem(id, token || posterTokens[id]);
       setLostItems((prev) => prev.filter((item) => item.id !== id));
       setFindRequests((prev) => prev.filter((item) => item.id !== id));
+      clearPosterToken(id);
       if (selectedItem && selectedItem.id === id) {
         setSelectedItem(null);
       }
     } catch (err: unknown) {
       console.error('Failed to delete item from MongoDB:', err);
-      setLostItems((prev) => prev.filter((item) => item.id !== id));
-      setFindRequests((prev) => prev.filter((item) => item.id !== id));
-      if (selectedItem && selectedItem.id === id) {
-        setSelectedItem(null);
-      }
     }
   };
 
@@ -199,6 +267,9 @@ export default function App() {
         if (selectedStatus !== 'All Statuses') {
           const currentStatus = item.status || 'Active';
           if (currentStatus !== selectedStatus) return false;
+        } else if (item.status === 'Returned') {
+          // Returned items are showcased in the dedicated "Successfully Returned Items" section
+          return false;
         }
         if (selectedTypeFilter === 'Found Items' && item.kind !== 'found_report') {
           return false;
@@ -389,23 +460,66 @@ export default function App() {
                   </div>
 
                   {justPostedNotice && (
-                    <div className="mt-6 p-3.5 rounded-lg bg-[#EDF6F0] border border-[#146B32]/25 flex items-center justify-between gap-3 text-xs sm:text-sm text-[#146B32]">
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 shrink-0" />
-                        <span>Your found item report has been saved to the campus database.</span>
+                    <div className="mt-6 p-4 rounded-xl bg-[#EDF6F0] border border-[#146B32]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm text-[#146B32]">
+                      <div className="flex items-start gap-2.5">
+                        <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="font-semibold">
+                            Your found item report has been saved. Your contact details stay hidden until you approve a claim.
+                          </p>
+                          {justPostedPasscode && (
+                            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#191816]">
+                              <span>Report Management Passcode:</span>
+                              <code className="px-2 py-0.5 rounded bg-white border border-[#146B32]/30 font-mono font-bold text-[#146B32]">
+                                {justPostedPasscode.passcode}
+                              </code>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await navigator.clipboard.writeText(justPostedPasscode.passcode);
+                                    setCopiedPasscode(true);
+                                    window.setTimeout(() => setCopiedPasscode(false), 2000);
+                                  } catch {
+                                    setCopiedPasscode(false);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-[#E5DFD6] hover:bg-[#FAF8F5] text-xs font-medium cursor-pointer"
+                              >
+                                {copiedPasscode ? (
+                                  <>
+                                    <Check className="w-3 h-3 text-[#146B32]" />
+                                    <span>Copied</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="w-3 h-3 text-[#625D55]" />
+                                    <span>Copy Passcode</span>
+                                  </>
+                                )}
+                              </button>
+                              <span className="text-[#625D55]">
+                                (Save this if you want to review claims from another device.)
+                              </span>
+                            </div>
+                          )}
+                        </div>
                       </div>
                       <button
                         type="button"
-                        onClick={() => setJustPostedNotice(false)}
+                        onClick={() => {
+                          setJustPostedNotice(false);
+                          setJustPostedPasscode(null);
+                        }}
                         aria-label="Dismiss notification"
-                        className="p-1 hover:bg-[#DFEFE5] rounded cursor-pointer"
+                        className="self-end sm:self-center p-1 hover:bg-[#DFEFE5] rounded cursor-pointer"
                       >
                         <X className="w-4 h-4" />
                       </button>
                     </div>
                   )}
 
-                  <div className="mt-5 flex items-center justify-between text-xs text-[#625D55]">
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-xs text-[#625D55]">
                     <div className="flex items-center gap-2">
                       <span>
                         Showing{' '}
@@ -420,15 +534,34 @@ export default function App() {
                       {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#146B32]" />}
                     </div>
 
-                    {hasActiveFilter && (
+                    <div className="flex items-center gap-2.5 flex-wrap">
                       <button
                         type="button"
-                        onClick={handleResetFilters}
-                        className="text-[#146B32] font-medium hover:underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
+                        onClick={() => setIsClaimLookupOpen(true)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E5DFD6] hover:border-[#146B32] text-[#191816] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
                       >
-                        Reset filters
+                        <ShieldCheck className="w-3.5 h-3.5 text-[#146B32]" />
+                        <span>Check My Claim</span>
                       </button>
-                    )}
+
+                      <a
+                        href="#successfully-returned-items"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EBF3FF] border border-[#3B82F6]/25 text-[#1D4ED8] font-semibold hover:bg-[#DCEBFE] transition-colors whitespace-nowrap shrink-0"
+                      >
+                        <Award className="w-3.5 h-3.5" />
+                        <span>Returned Items ({returnHistory.length})</span>
+                      </a>
+
+                      {hasActiveFilter && (
+                        <button
+                          type="button"
+                          onClick={handleResetFilters}
+                          className="text-[#146B32] font-medium hover:underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          Reset filters
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {filteredLostItems.length > 0 ? (
@@ -513,16 +646,33 @@ export default function App() {
                             </div>
                           </div>
 
-                          <div className="px-5 py-3.5 border-t border-[#E5DFD6] flex items-center justify-between gap-3 text-xs text-[#625D55]">
+                          <div className="px-5 py-3.5 border-t border-[#E5DFD6] flex items-center justify-between gap-2 text-xs text-[#625D55]">
                             <span className="truncate">
                               {item.kind === 'found_report'
                                 ? `Found by ${item.contactName}`
                                 : `Posted by ${item.contactName}`}
                             </span>
-                            <span className="inline-flex items-center gap-1 font-semibold text-[#146B32] whitespace-nowrap shrink-0">
-                              <span>Details</span>
-                              <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                            </span>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              {item.kind === 'found_report' && item.status === 'Active' && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setClaimingItem(item);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#146B32] hover:bg-[#0E4F24] text-white font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  <ShieldCheck className="w-3.5 h-3.5" />
+                                  <span>Claim This Item</span>
+                                </button>
+                              )}
+
+                              <span className="inline-flex items-center gap-1 font-semibold text-[#146B32] whitespace-nowrap shrink-0">
+                                <span>Details</span>
+                                <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                              </span>
+                            </div>
                           </div>
                         </article>
                       ))}
@@ -572,6 +722,9 @@ export default function App() {
               )}
             </main>
 
+            {/* Separate Section: Successfully Returned Items */}
+            <ReturnedItemsSection records={returnHistory} isLoading={isLoading} />
+
             {/* Interactive VTU Campus Leaflet Map */}
             <CampusMapSlot
               markers={mapMarkers}
@@ -603,12 +756,32 @@ export default function App() {
               </div>
             </footer>
 
-            {/* Item & Request Detail Modal with MongoDB status & delete actions */}
+            {/* Item & Request Detail Modal */}
             <ItemDetailModal
               item={selectedItem}
               onClose={() => setSelectedItem(null)}
               onUpdateStatus={handleUpdateStatus}
               onDeleteItem={handleDeleteItem}
+              onClaimItem={(itemToClaim) => setClaimingItem(itemToClaim)}
+              posterToken={selectedItem ? posterTokens[selectedItem.id] || null : null}
+              onPosterUnlocked={savePosterToken}
+              onPosterLocked={clearPosterToken}
+              onDataMutated={loadData}
+            />
+
+            {/* Claim This Item Modal */}
+            <ClaimItemModal
+              item={claimingItem}
+              onClose={() => setClaimingItem(null)}
+              onClaimSubmitted={() => {
+                loadData();
+              }}
+            />
+
+            {/* Private Claimant Status Lookup Modal */}
+            <ClaimStatusModal
+              isOpen={isClaimLookupOpen}
+              onClose={() => setIsClaimLookupOpen(false)}
             />
           </motion.div>
         )}

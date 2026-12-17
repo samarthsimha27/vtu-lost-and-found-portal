@@ -1,4 +1,4 @@
-import { ItemStatus, LostItemRecord, RecordKind } from '../types';
+import { CreateItemResponse, ItemStatus, LostItemRecord, RecordKind } from '../types';
 
 export interface ItemFilterParams {
   location?: string;
@@ -53,7 +53,7 @@ export async function fetchItemById(id: string): Promise<LostItemRecord> {
 
 export async function createItem(
   item: Omit<LostItemRecord, 'id' | 'createdAt' | 'status'> & { id?: string; status?: ItemStatus }
-): Promise<LostItemRecord> {
+): Promise<CreateItemResponse> {
   const res = await fetch(API_BASE, {
     method: 'POST',
     headers: {
@@ -71,13 +71,19 @@ export async function createItem(
 
 export async function updateItemStatus(
   id: string,
-  status: ItemStatus
+  status: ItemStatus,
+  adminToken?: string | null
 ): Promise<LostItemRecord> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (adminToken) {
+    headers.Authorization = `Bearer ${adminToken}`;
+  }
+
   const res = await fetch(`${API_BASE}/${encodeURIComponent(id)}/status`, {
     method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers,
     body: JSON.stringify({ status }),
   });
 
@@ -88,9 +94,18 @@ export async function updateItemStatus(
   return res.json();
 }
 
-export async function deleteItem(id: string): Promise<{ success: boolean; id: string }> {
+export async function deleteItem(
+  id: string,
+  adminToken?: string | null
+): Promise<{ success: boolean; id: string }> {
+  const headers: Record<string, string> = {};
+  if (adminToken) {
+    headers.Authorization = `Bearer ${adminToken}`;
+  }
+
   const res = await fetch(`${API_BASE}/${encodeURIComponent(id)}`, {
     method: 'DELETE',
+    headers,
   });
 
   if (!res.ok) {

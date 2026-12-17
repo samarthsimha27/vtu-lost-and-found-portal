@@ -34,7 +34,7 @@ export const CAMPUS_LOCATION_DIRECTORY: Record<CampusLocation, CampusLocationRec
   'Girls’ Mess': {
     id: 'loc-girls-mess',
     name: 'Girls’ Mess',
-    defaultCoordinates: { latitude: 15.776841, longitude: 74.465455 }
+    defaultCoordinates: { latitude: 15.7775284, longitude: 74.4616783 }
   },
   'Administrative Department': {
     id: 'loc-admin-dept',
@@ -49,12 +49,7 @@ export const CAMPUS_LOCATION_DIRECTORY: Record<CampusLocation, CampusLocationRec
   'Mechanical and MEA Department': {
     id: 'loc-mech-mea',
     name: 'Mechanical and MEA Department',
-    defaultCoordinates: { latitude: 15.777822, longitude: 74.464559 }
-  },
-  'Xerox Shop': {
-    id: 'loc-xerox-shop',
-    name: 'Xerox Shop',
-    defaultCoordinates: { latitude: 15.77795, longitude: 74.46275 }
+    defaultCoordinates: { latitude: 15.7766823, longitude: 74.4647337 }
   },
   'Kateel Canteen': {
     id: 'loc-kateel-canteen',
@@ -69,7 +64,12 @@ export const CAMPUS_LOCATION_DIRECTORY: Record<CampusLocation, CampusLocationRec
 };
 
 export function getCoordinatesForLocation(location: CampusLocation): GeoCoordinates {
-  return CAMPUS_LOCATION_DIRECTORY[location].defaultCoordinates;
+  return (
+    CAMPUS_LOCATION_DIRECTORY[location]?.defaultCoordinates || {
+      latitude: 15.7778,
+      longitude: 74.4645
+    }
+  );
 }
 
 export function inferIllustrationType(itemName: string, description: string): IllustrationType {
